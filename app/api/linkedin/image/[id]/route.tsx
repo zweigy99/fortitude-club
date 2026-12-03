@@ -118,10 +118,10 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     </div>
   );
 
-  const footerEl = (rule: string) => (
+  const footerEl = (rule: string, leftMax: number) => (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid ' + rule, paddingTop: 22 }}>
-      <div style={{ display: 'flex', fontSize: 22, color: MUTED }}>{footLeft}</div>
-      <div style={{ display: 'flex', fontSize: 22, fontWeight: 500, color: PAPER }}>fortitudeclub.ca</div>
+      <div style={{ display: 'flex', maxWidth: leftMax, marginRight: 24, fontSize: 22, color: MUTED }}>{footLeft}</div>
+      <div style={{ display: 'flex', flexShrink: 0, fontSize: 22, fontWeight: 500, color: PAPER }}>fortitudeclub.ca</div>
     </div>
   );
 
@@ -149,7 +149,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
               )}
             </div>
             {headlineBlock(700)}
-            {footerEl('rgba(255,255,255,0.28)')}
+            {footerEl('rgba(255,255,255,0.28)', 720)}
           </div>
           {tealBar}
         </div>
@@ -163,7 +163,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
           <div style={{ width: 720, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '52px 56px 44px 64px' }}>
             {lockupEl}
             {headlineBlock(600)}
-            {footerEl('#3a3a3a')}
+            {footerEl('#3a3a3a', 380)}
           </div>
           <div style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#ffffff' }}>
             {logo ? (
@@ -188,7 +188,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
         <div style={{ position: 'absolute', left: 0, top: 0, width: 1200, height: 627, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '52px 64px 44px 64px' }}>
           {lockupEl}
           {headlineBlock(860)}
-          {footerEl('#3a3a3a')}
+          {footerEl('#3a3a3a', 720)}
         </div>
         {tealBar}
       </div>
