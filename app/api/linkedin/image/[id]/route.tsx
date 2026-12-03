@@ -29,19 +29,52 @@ async function loadFont(weight: number) {
   }
 }
 
+type Img = { src: string; w: number; h: number };
+
+function pngSize(b: Buffer): [number, number] | null {
+  return b.length > 24 ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null;
+}
+
+function jpgSize(b: Buffer): [number, number] | null {
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) {
+      i++;
+      continue;
+    }
+    const m = b[i + 1];
+    if (m === 0xff) {
+      i++;
+      continue;
+    }
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return null;
+}
+
+function svgSize(text: string): [number, number] | null {
+  const vb = text.match(/viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+  return vb ? [parseFloat(vb[1]), parseFloat(vb[2])] : null;
+}
+
 /**
- * Download an image ourselves and hand the renderer a data URL. The card renderer only reads
- * JPEG, PNG and SVG, and a remote file that fails to load used to leave a blank hole in the
- * card. Anything unreadable returns null so the layout can fall back cleanly.
+ * Download an image ourselves and hand the renderer a data URL (plus its size). The card renderer
+ * only reads JPEG, PNG and SVG, and a remote file that fails to load used to leave a blank hole in
+ * the card. Anything unreadable returns null so the layout can fall back cleanly.
  */
-async function fetchImage(src: string, allowSvg: boolean): Promise<string | null> {
+async function fetchImage(src: string, allowSvg: boolean): Promise<Img | null> {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 7000);
+    let origin = '';
+    try {
+      origin = new URL(src).origin + '/';
+    } catch {}
     const res = await fetch(src, {
       signal: ctrl.signal,
       cache: 'no-store',
-      headers: { 'User-Agent': BROWSER_UA, Accept: 'image/jpeg,image/png,image/svg+xml,*/*;q=0.5' },
+      headers: { 'User-Agent': BROWSER_UA, Accept: 'image/jpeg,image/png,image/svg+xml,*/*;q=0.5', ...(origin ? { Referer: origin } : {}) },
     });
     clearTimeout(timer);
     if (!res.ok) return null;
@@ -49,10 +82,17 @@ async function fetchImage(src: string, allowSvg: boolean): Promise<string | null
     if (buf.length < 200 || buf.length > 8000000) return null;
     const jpg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
     const png = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
-    if (jpg || png) return 'data:' + (jpg ? 'image/jpeg' : 'image/png') + ';base64,' + buf.toString('base64');
+    if (jpg || png) {
+      const dim = (jpg ? jpgSize(buf) : pngSize(buf)) ?? [1200, 627];
+      return { src: 'data:' + (jpg ? 'image/jpeg' : 'image/png') + ';base64,' + buf.toString('base64'), w: dim[0] || 1200, h: dim[1] || 627 };
+    }
     if (allowSvg) {
-      const head = buf.subarray(0, 400).toString('utf8').toLowerCase();
-      if (head.includes('<svg') || head.includes('<?xml')) return 'data:image/svg+xml;base64,' + buf.toString('base64');
+      const text = buf.toString('utf8', 0, Math.min(buf.length, 4000));
+      const head = text.toLowerCase();
+      if (head.includes('<svg') || head.includes('<?xml')) {
+        const dim = svgSize(text) ?? [300, 100];
+        return { src: 'data:image/svg+xml;base64,' + buf.toString('base64'), w: dim[0] || 300, h: dim[1] || 100 };
+      }
     }
     return null;
   } catch {
@@ -60,16 +100,16 @@ async function fetchImage(src: string, allowSvg: boolean): Promise<string | null
   }
 }
 
-async function resolveLogo(src: string | null | undefined): Promise<string | null> {
+async function resolveLogo(src: string | null | undefined): Promise<Img | null> {
   if (!src) return null;
   const s = src.trim();
-  if (/^data:image\/(png|jpe?g|svg\+xml)/.test(s)) return s;
+  if (/^data:image\/(png|jpe?g|svg\+xml)/.test(s)) return { src: s, w: 300, h: 100 };
   if (/^https:\/\//.test(s)) return fetchImage(s, true);
   return null;
 }
 
 /** First photo in the partner's list that actually downloads as a JPEG or PNG. */
-async function resolvePhoto(list: string | null | undefined): Promise<string | null> {
+async function resolvePhoto(list: string | null | undefined): Promise<Img | null> {
   const urls = (list ?? '')
     .split('\n')
     .map((s) => s.trim())
@@ -127,13 +167,17 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
 
   const tealBar = <div style={{ position: 'absolute', left: 0, bottom: 0, width: 1200, height: 8, display: 'flex', background: TEAL }} />;
 
+  // The partner tile hugs the logo's own proportions instead of leaving a wide empty box.
+  const tileH = 52;
+  const tileW = logo ? Math.max(52, Math.min(260, Math.round(tileH * (logo.w / logo.h)))) : 0;
+
   const layout = (): JSX.Element => {
     // 1) Partner with a usable photo: full-bleed photography, co-brand logo tile top right.
     if (photo) {
       return (
         <div style={{ width: '100%', height: '100%', display: 'flex', position: 'relative', background: INK, ...ff }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photo} alt="" width={1200} height={627} style={{ position: 'absolute', left: 0, top: 0, width: 1200, height: 627, objectFit: 'cover' }} />
+          <img src={photo.src} alt="" width={1200} height={627} style={{ position: 'absolute', left: 0, top: 0, width: 1200, height: 627, objectFit: 'cover' }} />
           <div style={{ position: 'absolute', left: 0, top: 0, width: 1200, height: 627, display: 'flex', backgroundImage: 'linear-gradient(90deg, rgba(18,18,18,0.95) 0%, rgba(18,18,18,0.86) 40%, rgba(18,18,18,0.3) 75%, rgba(18,18,18,0.12) 100%)' }} />
           <div style={{ position: 'absolute', left: 0, top: 0, width: 1200, height: 627, display: 'flex', backgroundImage: 'linear-gradient(180deg, rgba(18,18,18,0.5) 0%, rgba(18,18,18,0) 30%, rgba(18,18,18,0) 62%, rgba(18,18,18,0.75) 100%)' }} />
           <div style={{ position: 'absolute', left: 0, top: 0, width: 1200, height: 627, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '52px 64px 44px 64px' }}>
@@ -142,7 +186,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
               {logo ? (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#ffffff', padding: '14px 24px', borderRadius: 10, boxShadow: '0 6px 24px rgba(0,0,0,0.35)' }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={logo} alt="" width={240} height={56} style={{ width: 240, height: 56, objectFit: 'contain' }} />
+                  <img src={logo.src} alt="" width={tileW} height={tileH} style={{ width: tileW, height: tileH, objectFit: 'contain' }} />
                 </div>
               ) : (
                 <div style={{ display: 'flex' }} />
@@ -168,7 +212,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
           <div style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#ffffff' }}>
             {logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logo} alt="" width={340} height={120} style={{ width: 340, height: 120, objectFit: 'contain' }} />
+              <img src={logo.src} alt="" width={340} height={120} style={{ width: 340, height: 120, objectFit: 'contain' }} />
             ) : (
               <div style={{ display: 'flex', fontSize: 44, fontWeight: 300, color: INK, textAlign: 'center', padding: '0 40px' }}>{c.partner_name}</div>
             )}
@@ -184,7 +228,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     return (
       <div style={{ width: '100%', height: '100%', display: 'flex', position: 'relative', background: INK, ...ff }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={LOCKUP_WHITE} alt="" width={600} height={545} style={{ position: 'absolute', right: -70, top: 40, width: 600, height: 545, objectFit: 'contain', opacity: 0.06 }} />
+        <img src={LOCKUP_WHITE} alt="" width={460} height={418} style={{ position: 'absolute', right: 70, top: 36, width: 460, height: 418, objectFit: 'contain', opacity: 0.06 }} />
         <div style={{ position: 'absolute', left: 0, top: 0, width: 1200, height: 627, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '52px 64px 44px 64px' }}>
           {lockupEl}
           {headlineBlock(860)}
