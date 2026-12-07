@@ -17,7 +17,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: { err
         <div className="wrap narrow stack">
           <h1 style={{ fontSize: 56 }}>Check your inbox</h1>
           <p className="lede">We sent a confirmation link to your work email. Open it on this device to confirm your address.</p>
-          <p>If your employer is a Fortitude partner, your membership card switches on as soon as you confirm. Otherwise our team verifies your employer first.</p>
+          <p>Your membership card switches on as soon as you confirm.</p>
           <p className="muted small">Work emails sometimes land in junk or a security quarantine. The link stays valid for 24 hours.</p>
           <Alerts error={searchParams.error} notice={searchParams.resent ? 'A new confirmation link is on its way. Check your inbox and junk folder.' : undefined} />
           <form action={resendConfirmation} className="form" style={{ marginTop: 8 }}>
@@ -40,7 +40,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: { err
       <div className="wrap narrow stack-lg">
         <div className="stack">
           <h1 style={{ fontSize: 56 }}>{searchParams.type === 'partner' ? 'Partner portal sign-up' : 'Join Fortitude Club'}</h1>
-          <p className="muted">{searchParams.type === 'partner' ? 'Use the email address Fortitude Club invited. Your studio is linked automatically once you confirm it.' : 'Use your work email. We verify every member with their employer.'}</p>
+          <p className="muted">{searchParams.type === 'partner' ? 'Use the email address Fortitude Club invited. Your studio is linked automatically once you confirm it.' : 'Use your work email. Your membership card switches on as soon as you sign up.'}</p>
         </div>
         <Alerts error={searchParams.error} />
         <form action={signUp} className="form">
@@ -68,7 +68,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: { err
           <div className="field">
             <label htmlFor="company_other">Company name (if you chose Other)</label>
             <input id="company_other" name="company_other" autoComplete="organization" placeholder="e.g. Acme Inc." />
-            <span className="hint">Members from other companies are approved by the Fortitude team, usually within one business day.</span>
+            <span className="hint">Not on the list? Pick Other and tell us your company name.</span>
           </div>
           </>
           )}
