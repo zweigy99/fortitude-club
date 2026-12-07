@@ -9,6 +9,7 @@ import markWhite from '@/components/fc-mark-white.png';
 import InstallPrompt from '@/components/InstallPrompt';
 import { signOut } from '@/app/actions/auth';
 import HelpBot from '@/components/HelpBot';
+import MobileMenu from '@/components/MobileMenu';
 
 export const metadata: Metadata = {
   title: 'Fortitude Club | Better benefits. Healthier teams.',
@@ -74,9 +75,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </>
               )}
             </div>
-            <details className="mobile-menu">
-              <summary aria-label="Menu"><span className="plus" aria-hidden="true">+</span></summary>
-              <div className="mobile-panel">
+            <MobileMenu>
                 <Link href="/offers">Offers</Link>
                 <Link href="/partners">Partners</Link>
                 <Link href="/employers">For employers</Link>
@@ -97,8 +96,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <Link href="/signup" className="btn btn-primary">Join with your work email</Link>
                   </>
                 )}
-              </div>
-            </details>
+            </MobileMenu>
           </nav>
         </header>
         <main>{children}</main>
