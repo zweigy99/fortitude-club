@@ -247,3 +247,12 @@ export async function sendPartnerReport(formData: FormData) {
   await supabase.from('partner_reports').insert({ partner_id: partnerId, period_label: period, sent_to: to, redemptions: list.length });
   redirect(`/admin/reports?sent=${sent}`);
 }
+
+
+// ---------- Member approval mode ----------
+export async function setApprovalMode(formData: FormData) {
+  const { supabase } = await requireAdmin();
+  const value = String(formData.get('value')) === 'on' ? 'on' : 'off';
+  await supabase.from('site_settings').upsert({ key: 'require_approval', value });
+  revalidatePath('/admin');
+}

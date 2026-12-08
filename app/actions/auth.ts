@@ -39,9 +39,9 @@ export async function signUp(formData: FormData) {
   if (data.session) {
     await sendSimple(
       'info@fortitudeclub.ca',
-      `New sign-up waiting for approval: ${fullName}`,
-      'A new member is waiting for approval',
-      [`${fullName} (${email}) just signed up${isPartner ? ' using the partner sign-up' : isOther ? ` with company "Other": ${companyOther || 'not given'}` : ''}.`, 'Approve or reject them in Admin \u2192 Members. Partners: link them from their studio\u2019s Partner logins section.'],
+      `New member joined: ${fullName}`,
+      'A new member just joined',
+      [`${fullName} (${email}) just signed up${isPartner ? ' using the partner sign-up' : isOther ? ` with company "Other": ${companyOther || 'not given'}` : ''}.`, 'They were approved automatically. Review or remove them in Admin \u2192 Members. Partners: link them from their studio\u2019s Partner logins section.'],
       { label: 'Open Admin', url: `${siteUrl()}/admin` }
     ).catch(() => null);
     redirect('/card?welcome=1');

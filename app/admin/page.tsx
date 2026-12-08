@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireAdmin, memberId } from '@/lib/auth';
-import { setMemberStatus, setMemberEmployer, setMemberRole } from '@/app/actions/admin';
+import { setMemberStatus, setMemberEmployer, setMemberRole, setApprovalMode } from '@/app/actions/admin';
 
 const TABS = [
   { key: 'pending', label: 'Waiting for review' },
@@ -12,6 +12,8 @@ export default async function AdminMembers({ searchParams }: { searchParams: { s
   const { supabase, user } = await requireAdmin();
   const status = TABS.some((t) => t.key === searchParams.status) ? searchParams.status! : 'pending';
   const q = (searchParams.q ?? '').trim();
+  const { data: modeRow } = await supabase.from('site_settings').select('value').eq('key', 'require_approval').maybeSingle();
+  const manual = modeRow?.value === 'on';
 
   let query = supabase
     .from('profiles')
@@ -36,6 +38,17 @@ export default async function AdminMembers({ searchParams }: { searchParams: { s
       <div className="stack">
         <h1 style={{ fontSize: 56 }}>Members</h1>
         <p className="muted">Check each work email against the employer, then approve or reject. A green match means the email domain matches the employer's domain.</p>
+      </div>
+
+      <div className="panel row" style={{ justifyContent: 'space-between', gap: 16 }}>
+        <div className="stack" style={{ gap: 4 }}>
+          <strong>New member approval: {manual ? 'ON' : 'OFF'}</strong>
+          <span className="muted">{manual ? 'New sign-ups wait here until you approve them.' : 'Anyone who signs up is approved automatically and gets their card right away.'}</span>
+        </div>
+        <form action={setApprovalMode}>
+          <input type="hidden" name="value" value={manual ? 'off' : 'on'} />
+          <button className={manual ? 'btn btn-ghost btn-small' : 'btn btn-primary btn-small'} type="submit">{manual ? 'Turn approvals off' : 'Turn approvals on'}</button>
+        </form>
       </div>
 
       <div className="row" style={{ justifyContent: 'space-between' }}>
